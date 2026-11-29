@@ -15,6 +15,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare StockPatternGen source files
+        run: |
+          # Case A: If StockPatternGen.zip was uploaded directly to the repo, unzip it
+          if [ -f "StockPatternGen.zip" ]; then
+            echo "Found StockPatternGen.zip — extracting..."
+            unzip -o StockPatternGen.zip -d _extracted
+            if [ -d "_extracted/StockPatternGen" ]; then
+              cp -rf _extracted/StockPatternGen/* .
+            else
+              cp -rf _extracted/* .
+            fi
+            rm -rf _extracted
+          fi
+
+          # Case B: If files were uploaded inside a StockPatternGen/ subfolder, move them to root
+          if [ ! -f "pubspec.yaml" ] && [ -f "StockPatternGen/pubspec.yaml" ]; then
+            echo "Found files inside StockPatternGen/ subfolder — copying to root..."
+            cp -rf StockPatternGen/* .
+          fi
+
+          # Safety check: Prevent building the default Flutter Demo counter app by mistake
+          if ! grep -q "StockPatternGenApp" lib/main.dart 2>/dev/null; then
+            echo "ERROR: lib/main.dart for StockPatternGen was not found! Please upload StockPatternGen.zip (or lib/ + pubspec.yaml) to your repo root."
+            ls -la
+            exit 1
+          fi
+          echo "Verified StockPatternGen source code is ready."
+
       - name: Setup Java (JDK 17)
         uses: actions/setup-java@v5
         with:
