@@ -1,0 +1,57 @@
+name: Build StockPatternGen Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Android Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Flutter (Latest Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter environment
+        run: flutter --version
+
+      - name: Initialize Android project files
+        run: |
+          if [ ! -f "android/gradlew" ]; then
+            flutter create --platforms=android --org com.stockpatterngen --project-name stock_pattern_gen .
+          fi
+          mkdir -p android/app/src/main/kotlin/com/stockpatterngen/stock_pattern_gen
+          cp -f android_config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp -f android_config/MainActivity.kt android/app/src/main/kotlin/com/stockpatterngen/stock_pattern_gen/MainActivity.kt
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Universal Release APK
+        run: flutter build apk --release
+
+      - name: Upload StockPatternGen-APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockPatternGen-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
